@@ -1,6 +1,20 @@
 const BASE_URL = 'https://rickandmortyapi.com/api'
 
-async function request(path, signal) {
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// Reintenta ante fallos puntuales de red (la API pública a veces corta la conexión)
+async function request(path, signal, retries = 2) {
+  try {
+    return await requestOnce(path, signal)
+  } catch (err) {
+    if (err.name === 'AbortError' || retries === 0) throw err
+    await wait(600)
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    return request(path, signal, retries - 1)
+  }
+}
+
+async function requestOnce(path, signal) {
   const res = await fetch(`${BASE_URL}${path}`, { signal })
   if (res.status === 404) {
     // La API devuelve 404 cuando no hay resultados para los filtros

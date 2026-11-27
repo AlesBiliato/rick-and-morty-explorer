@@ -29,6 +29,14 @@ export default function CharactersPage() {
     setParams(next, { replace: true })
   }
 
+  // Si la URL cambia desde fuera (logo, menú, botón atrás), refleja el valor en los inputs.
+  // Si el cambio viene de lo que el usuario escribió, urlName === debounced y no se toca.
+  useEffect(() => {
+    if (urlName !== debouncedName) setName(urlName)
+    if (species !== debouncedSpecies) setSpeciesInput(species)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlName, species])
+
   // Sincroniza los inputs debounced con la URL
   useEffect(() => {
     if (debouncedName !== urlName || debouncedSpecies !== species) {
