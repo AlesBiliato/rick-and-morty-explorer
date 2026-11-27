@@ -3,11 +3,11 @@ const BASE_URL = 'https://rickandmortyapi.com/api'
 /*
  * La API pública limita a ~18 peticiones en pocos segundos y responde 429 SIN cabeceras
  * CORS, así que el navegador lo muestra como "Failed to fetch". Para no llegar al límite:
- *  - caché de respuestas (memoria + sessionStorage): repetir una consulta no gasta peticiones
+ *  - caché de respuestas (memoria + localStorage, 24 h): repetir una consulta no gasta peticiones
  *  - peticiones idénticas simultáneas comparten una sola llamada
  *  - reintentos espaciados (> Retry-After de 2 s) en vez de ráfagas
  */
-const CACHE_TTL = 5 * 60 * 1000
+const CACHE_TTL = 24 * 60 * 60 * 1000 // los datos de la serie casi no cambian
 const RETRY_DELAYS = [2500, 5000]
 
 const cache = new Map() // path -> { t, data }
@@ -20,7 +20,7 @@ function readCache(path) {
   let hit = cache.get(path)
   if (!hit) {
     try {
-      hit = JSON.parse(sessionStorage.getItem(`rm:${path}`))
+      hit = JSON.parse(localStorage.getItem(`rm:${path}`))
     } catch {
       hit = null
     }
@@ -36,9 +36,9 @@ function writeCache(path, data) {
   const entry = { t: Date.now(), data }
   cache.set(path, entry)
   try {
-    sessionStorage.setItem(`rm:${path}`, JSON.stringify(entry))
+    localStorage.setItem(`rm:${path}`, JSON.stringify(entry))
   } catch {
-    // cuota llena o sessionStorage no disponible: basta con la caché en memoria
+    // cuota llena o localStorage no disponible: basta con la caché en memoria
   }
 }
 
@@ -54,13 +54,31 @@ async function fetchOnce(path, signal) {
   return res.json()
 }
 
+// Tras agotar los reintentos, distingue "la API nos limita" de "no hay conexión".
+// Una petición no-cors no lanza error si el servidor contesta (aunque sea un 429 sin CORS),
+// y lanza si de verdad no hay red o algo la bloquea.
+async function explainFailure(path, signal) {
+  try {
+    await fetch(`${BASE_URL}${path}`, { mode: 'no-cors', signal })
+    return new Error(
+      'La API ha limitado temporalmente tus peticiones por haber hecho demasiadas seguidas. Espera unos segundos y pulsa Reintentar.',
+    )
+  } catch {
+    return new Error(
+      'No se pudo conectar con la API. Revisa tu conexión, o si un bloqueador de anuncios o la red bloquea rickandmortyapi.com.',
+    )
+  }
+}
+
 async function fetchWithRetry(path, signal) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await fetchOnce(path, signal)
     } catch (err) {
       if (signal.aborted) throw abortError()
-      if (attempt >= RETRY_DELAYS.length) throw err
+      if (attempt >= RETRY_DELAYS.length) {
+        throw err instanceof TypeError ? await explainFailure(path, signal) : err
+      }
       await wait(RETRY_DELAYS[attempt])
       if (signal.aborted) throw abortError()
     }
