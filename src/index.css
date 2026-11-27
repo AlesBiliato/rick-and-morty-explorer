@@ -129,6 +129,33 @@ h2 { margin: 1.5rem 0 .75rem; font-size: 1.15rem; }
 .episode-list strong { color: var(--accent); }
 .episode-list small { color: var(--muted); }
 
+/* Animaciones de entrada */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-down {
+  from { opacity: 0; transform: translateY(-100%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(22px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
+.header { animation: fade-down .5s ease-out backwards; }
+.page { animation: fade-up .45s ease-out backwards; }
+.card { animation: pop-in .5s cubic-bezier(.2, .7, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.episode-list li { animation: fade-up .45s ease-out backwards; }
+.episode-list li:nth-child(n) { animation-delay: calc(var(--i, 0) * 40ms); }
+.detail-img { animation: pop-in .55s ease-out backwards; }
+.detail-info { animation: fade-up .55s .1s ease-out backwards; }
+.state { animation: fade-up .4s ease-out backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
 /* Responsive */
 @media (max-width: 720px) {
   .filters { grid-template-columns: 1fr; }

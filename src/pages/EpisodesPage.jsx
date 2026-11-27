@@ -18,8 +18,8 @@ export default function EpisodesPage() {
       {data?.results && (
         <>
           <ul className="episode-list">
-            {data.results.map((ep) => (
-              <li key={ep.id}>
+            {data.results.map((ep, i) => (
+              <li key={ep.id} style={{ '--i': i }}>
                 <Link to={`/episodes/${ep.id}`}>
                   <strong>{ep.episode}</strong>
                   <span>{ep.name}</span>

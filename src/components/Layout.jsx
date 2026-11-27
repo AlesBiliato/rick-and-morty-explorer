@@ -1,8 +1,9 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useFavorites } from '../hooks/useFavorites'
 
 export default function Layout() {
   const { favorites } = useFavorites()
+  const { pathname } = useLocation()
   return (
     <>
       <header className="header">
@@ -16,7 +17,10 @@ export default function Layout() {
         </nav>
       </header>
       <main className="container">
-        <Outlet />
+        {/* key: al cambiar de sección se remonta y repite la animación de entrada */}
+        <div className="page" key={pathname}>
+          <Outlet />
+        </div>
       </main>
       <footer className="footer">Datos de rickandmortyapi.com</footer>
     </>
