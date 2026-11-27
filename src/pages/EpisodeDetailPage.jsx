@@ -9,7 +9,7 @@ export default function EpisodeDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
 
-  const { data, loading, error } = useFetch(async (signal) => {
+  const { data, loading, error, reload } = useFetch(async (signal) => {
     const episode = await getEpisode(id, signal)
     if (episode.notFound) return { episode }
     const characters = await getCharactersByIds(episode.characters.map(idFromUrl), signal)
@@ -20,7 +20,7 @@ export default function EpisodeDetailPage() {
     <>
       <button className="back" onClick={() => navigate(-1)}>← Volver</button>
       {loading && <Spinner />}
-      {error && <ErrorMessage message={error} />}
+      {error && <ErrorMessage message={error} onRetry={reload} />}
       {data?.episode.notFound && <div className="state"><p>Episodio no encontrado.</p></div>}
       {data?.characters && (
         <>

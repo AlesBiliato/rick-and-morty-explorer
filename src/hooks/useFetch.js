@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 // Ejecuta fetcher(signal) cada vez que cambian las dependencias.
-// Devuelve { data, loading, error } y cancela peticiones obsoletas.
+// Devuelve { data, loading, error, reload } y descarta resultados de peticiones obsoletas.
 export function useFetch(fetcher, deps) {
   const [state, setState] = useState({ data: null, loading: true, error: null })
+  const [attempt, setAttempt] = useState(0)
+  const reload = useCallback(() => setAttempt((n) => n + 1), [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -16,7 +18,7 @@ export function useFetch(fetcher, deps) {
       })
     return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps)
+  }, [...deps, attempt])
 
-  return state
+  return { ...state, reload }
 }

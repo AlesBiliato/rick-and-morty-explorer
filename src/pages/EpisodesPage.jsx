@@ -8,13 +8,13 @@ import ErrorMessage from '../components/ErrorMessage'
 export default function EpisodesPage() {
   const [params, setParams] = useSearchParams()
   const page = Number(params.get('page')) || 1
-  const { data, loading, error } = useFetch((signal) => getEpisodes(page, signal), [page])
+  const { data, loading, error, reload } = useFetch((signal) => getEpisodes(page, signal), [page])
 
   return (
     <>
       <h1>Episodios</h1>
       {loading && <Spinner />}
-      {error && <ErrorMessage message={error} />}
+      {error && <ErrorMessage message={error} onRetry={reload} />}
       {data?.results && (
         <>
           <ul className="episode-list">

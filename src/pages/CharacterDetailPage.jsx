@@ -9,13 +9,13 @@ import ErrorMessage from '../components/ErrorMessage'
 export default function CharacterDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { data: c, loading, error } = useFetch((signal) => getCharacter(id, signal), [id])
+  const { data: c, loading, error, reload } = useFetch((signal) => getCharacter(id, signal), [id])
 
   return (
     <>
       <button className="back" onClick={() => navigate(-1)}>← Volver</button>
       {loading && <Spinner />}
-      {error && <ErrorMessage message={error} />}
+      {error && <ErrorMessage message={error} onRetry={reload} />}
       {c?.notFound && <div className="state"><p>Personaje no encontrado.</p></div>}
       {c && !c.notFound && (
         <article className="detail">

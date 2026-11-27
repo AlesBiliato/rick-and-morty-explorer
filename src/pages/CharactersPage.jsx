@@ -45,7 +45,7 @@ export default function CharactersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedName, debouncedSpecies])
 
-  const { data, loading, error } = useFetch(
+  const { data, loading, error, reload } = useFetch(
     (signal) => getCharacters({ page, name: urlName, status, species }, signal),
     [page, urlName, status, species],
   )
@@ -61,7 +61,7 @@ export default function CharactersPage() {
       <h1>Personajes</h1>
       <Filters name={name} status={status} species={speciesInput} onChange={handleFilters} />
       {loading && <Spinner />}
-      {error && <ErrorMessage message={error} />}
+      {error && <ErrorMessage message={error} onRetry={reload} />}
       {!loading && !error && data?.notFound && (
         <div className="state">
           <p>No se encontraron personajes con esos filtros 🛸</p>

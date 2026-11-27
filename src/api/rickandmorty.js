@@ -1,20 +1,48 @@
 const BASE_URL = 'https://rickandmortyapi.com/api'
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+/*
+ * La API pública limita a ~18 peticiones en pocos segundos y responde 429 SIN cabeceras
+ * CORS, así que el navegador lo muestra como "Failed to fetch". Para no llegar al límite:
+ *  - caché de respuestas (memoria + sessionStorage): repetir una consulta no gasta peticiones
+ *  - peticiones idénticas simultáneas comparten una sola llamada
+ *  - reintentos espaciados (> Retry-After de 2 s) en vez de ráfagas
+ */
+const CACHE_TTL = 5 * 60 * 1000
+const RETRY_DELAYS = [2500, 5000]
 
-// Reintenta ante fallos puntuales de red (la API pública a veces corta la conexión)
-async function request(path, signal, retries = 2) {
+const cache = new Map() // path -> { t, data }
+const inflight = new Map() // path -> Promise
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const abortError = () => new DOMException('Aborted', 'AbortError')
+
+function readCache(path) {
+  let hit = cache.get(path)
+  if (!hit) {
+    try {
+      hit = JSON.parse(sessionStorage.getItem(`rm:${path}`))
+    } catch {
+      hit = null
+    }
+  }
+  if (hit && Date.now() - hit.t < CACHE_TTL) {
+    cache.set(path, hit)
+    return hit.data
+  }
+  return undefined
+}
+
+function writeCache(path, data) {
+  const entry = { t: Date.now(), data }
+  cache.set(path, entry)
   try {
-    return await requestOnce(path, signal)
-  } catch (err) {
-    if (err.name === 'AbortError' || retries === 0) throw err
-    await wait(600)
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
-    return request(path, signal, retries - 1)
+    sessionStorage.setItem(`rm:${path}`, JSON.stringify(entry))
+  } catch {
+    // cuota llena o sessionStorage no disponible: basta con la caché en memoria
   }
 }
 
-async function requestOnce(path, signal) {
+async function fetchOnce(path, signal) {
   const res = await fetch(`${BASE_URL}${path}`, { signal })
   if (res.status === 404) {
     // La API devuelve 404 cuando no hay resultados para los filtros
@@ -24,6 +52,59 @@ async function requestOnce(path, signal) {
     throw new Error(`Error ${res.status} al consultar la API`)
   }
   return res.json()
+}
+
+async function fetchWithRetry(path, signal) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchOnce(path, signal)
+    } catch (err) {
+      if (signal.aborted) throw abortError()
+      if (attempt >= RETRY_DELAYS.length) throw err
+      await wait(RETRY_DELAYS[attempt])
+      if (signal.aborted) throw abortError()
+    }
+  }
+}
+
+function request(path, signal) {
+  if (signal?.aborted) return Promise.reject(abortError())
+
+  const cached = readCache(path)
+  if (cached !== undefined) return Promise.resolve(cached)
+
+  // Peticiones idénticas comparten una llamada. Se cancela (con sus reintentos)
+  // cuando ningún consumidor la espera ya, p. ej. si el usuario cambió de página.
+  let entry = inflight.get(path)
+  if (!entry) {
+    const controller = new AbortController()
+    entry = { subscribers: 0, controller }
+    entry.promise = fetchWithRetry(path, controller.signal)
+      .then((data) => {
+        writeCache(path, data)
+        return data
+      })
+      .finally(() => {
+        if (inflight.get(path) === entry) inflight.delete(path)
+      })
+    inflight.set(path, entry)
+  }
+
+  entry.subscribers++
+  return new Promise((resolve, reject) => {
+    signal?.addEventListener(
+      'abort',
+      () => {
+        reject(abortError())
+        if (--entry.subscribers === 0) {
+          if (inflight.get(path) === entry) inflight.delete(path)
+          entry.controller.abort()
+        }
+      },
+      { once: true },
+    )
+    entry.promise.then(resolve, reject)
+  })
 }
 
 export function getCharacters({ page = 1, name = '', status = '', species = '' }, signal) {

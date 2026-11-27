@@ -9,7 +9,7 @@ export default function FavoritesPage() {
   const { favorites } = useFavorites()
   // Se carga una sola vez al entrar: así quitar un favorito no hace parpadear la lista
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const { data, loading, error } = useFetch((signal) => getCharactersByIds(favorites, signal), [])
+  const { data, loading, error, reload } = useFetch((signal) => getCharactersByIds(favorites, signal), [])
 
   const visible = data?.filter((c) => favorites.includes(c.id)) ?? []
 
@@ -17,7 +17,7 @@ export default function FavoritesPage() {
     <>
       <h1>Favoritos</h1>
       {loading && favorites.length > 0 && <Spinner />}
-      {error && <ErrorMessage message={error} />}
+      {error && <ErrorMessage message={error} onRetry={reload} />}
       {favorites.length === 0 && (
         <div className="state">
           <p>Aún no tienes favoritos. Pulsa ☆ en un personaje para añadirlo.</p>
